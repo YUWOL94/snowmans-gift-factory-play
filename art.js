@@ -1,6 +1,6 @@
 // PROTOTYPE - NOT FOR PRODUCTION
-// Question: 생산 → 분류 → 포장 → 고용·업그레이드 흐름이 3~5분 안에 기분 좋게 이어지고, 공장이 살아나는 게 눈에 보이는가?
-// Date: 2026-12-10
+// Question: 고른 눈사람을 움직여 생산·분류·포장하고 선물 10개를 배송하는 3~4분이, 친구에게 주는 따뜻한 크리스마스 카드처럼 느껴지는가?
+// Date: 2026-12-10 (v2)
 //
 // 임시 그래픽 (placeholder art). 모든 그림은 코드로 그립니다: 둥근 입체감, 따뜻한 빛, 금색 테두리.
 // assets.js 에서 같은 이름의 PNG를 use: true 로 켜면 여기 그림 대신 그 PNG가 쓰입니다.
@@ -257,59 +257,90 @@ const STAFF_STYLE = {
   reindeer: { hood: ['#d9a878', '#a97447', '#6a4426'], scarf: ['#e0423f', '#8e1a1a'], name: '순록' },
   cat:      { hood: ['#f3eefb', '#ddd2ee', '#a99bc4'], scarf: ['#b48ae6', '#6f43b0'], name: '고양이' },
 };
+// o.dir: 'down'(앞) · 'up'(뒤) · 'side'(오른쪽을 봄, 왼쪽은 부르는 쪽에서 좌우 뒤집기)
+// o.walk: 0~1 걷는 정도, o.wt: 걷기 시간 · o.work: 1이면 일하는 동작 · o.carry: 'box' | 'wrapped' | null
 ART.snowman = function (c, w, h, t, o) {
-  const k = o.kind, s = STAFF_STYLE[k], work = o.work || 0;
-  const bob = Math.sin(t * 3 + (o.phase || 0)) * 1.5 - work * 4;
-  const cx = w / 2, sc = w / 64;
+  const k = o.kind, s = STAFF_STYLE[k], work = o.work || 0, dir = o.dir || 'down', walk = o.walk || 0, wt = o.wt || 0;
+  const ph = o.phase || 0, back = dir === 'up', side = dir === 'side';
+  const step = Math.sin(wt * 11);
+  const bob = Math.sin(t * 3 + ph) * 1.5 * (1 - walk) - work * 4 - Math.abs(step) * 4 * walk;
+  const tilt = step * 0.09 * walk + (work ? Math.sin(t * 9) * 0.04 : 0);
+  const sc = w / 64;
   c.save(); c.scale(sc, sc);
-  shadow(c, 32, 71, 22, 4.5, 0.3);
-  c.translate(0, bob);
-  // arms (twigs)
+  shadow(c, 32, 71, 22 - Math.abs(step) * 3 * walk, 4.5, 0.3);
+  c.translate(32, 70); c.rotate(tilt); c.translate(-32, -70 + bob);
+  const [hl, hm, hd] = s.hood, [sl, sd] = s.scarf;
+  // arms (twigs): swing when walking, wave when working, forward when carrying
   c.strokeStyle = '#6b4423'; c.lineWidth = 2.4; c.lineCap = 'round';
-  const wave = work ? Math.sin(t * 18) * 0.5 : Math.sin(t * 2 + (o.phase || 0)) * 0.12;
-  for (const side of [-1, 1]) {
-    c.save(); c.translate(32 + side * 15, 46); c.rotate(side * (-0.5 - (side > 0 ? wave : 0)));
-    c.beginPath(); c.moveTo(0, 0); c.lineTo(side * 12, -6); c.moveTo(side * 8, -4); c.lineTo(side * 11, -10); c.stroke(); c.restore();
-  }
+  const wave = work ? Math.sin(t * 18) * 0.5 : Math.sin(t * 2 + ph) * 0.12 + step * 0.35 * walk;
+  const arm = (side2, rot) => { c.save(); c.translate(32 + side2 * 15, 46); c.rotate(rot); c.beginPath(); c.moveTo(0, 0); c.lineTo(side2 * 12, -6); c.moveTo(side2 * 8, -4); c.lineTo(side2 * 11, -10); c.stroke(); c.restore(); };
+  if (!o.carry) for (const sd2 of [-1, 1]) arm(sd2, sd2 * (-0.5 - (sd2 > 0 ? wave : -wave * (walk ? 1 : 0))));
   // body
-  ball(c, 32, 54, 18, '#ffffff', '#f2f6ff', s === STAFF_STYLE.reindeer ? '#c9cfe6' : PAL.snowS);
-  // buttons
-  if (k === 'rabbit') { c.fillStyle = '#e8457a'; for (const y of [50, 60]) { c.beginPath(); c.moveTo(32, y + 3); c.bezierCurveTo(26, y - 2, 29, y - 5, 32, y - 2); c.bezierCurveTo(35, y - 5, 38, y - 2, 32, y + 3); c.fill(); } }
-  else for (const y of [50, 59]) ball(c, 32, y, 2.2, PAL.goldL, k === 'cat' ? '#8a5bd0' : PAL.gold, PAL.goldD);
+  ball(c, 32, 54, 18, '#ffffff', '#f2f6ff', k === 'reindeer' ? '#c9cfe6' : PAL.snowS);
+  if (!back && !side) {
+    if (k === 'rabbit') { c.fillStyle = '#e8457a'; for (const y of [50, 60]) { c.beginPath(); c.moveTo(32, y + 3); c.bezierCurveTo(26, y - 2, 29, y - 5, 32, y - 2); c.bezierCurveTo(35, y - 5, 38, y - 2, 32, y + 3); c.fill(); } }
+    else for (const y of [50, 59]) ball(c, 32, y, 2.2, PAL.goldL, k === 'cat' ? '#8a5bd0' : PAL.gold, PAL.goldD);
+  }
+  if (side) for (const y of [50, 59]) ball(c, 41, y, 1.8, PAL.goldL, k === 'cat' ? '#8a5bd0' : PAL.gold, PAL.goldD);
   // head
   ball(c, 32, 30, 14, '#ffffff', '#f4f7ff', '#c7d2ea');
-  // hood: drawn as a cap over the head with ears
-  const [hl, hm, hd] = s.hood;
-  c.fillStyle = vgrad(c, 10, 30, [hl, hm, hd]);
-  c.beginPath(); c.arc(32, 30, 16.5, Math.PI * 1.02, Math.PI * 1.98); c.quadraticCurveTo(32, 23, 15.6, 28.5); c.fill();
-  c.strokeStyle = hd; c.lineWidth = 1; c.stroke();
-  if (k === 'bear') { for (const x of [19, 45]) { ball(c, x, 16, 5.5, hl, hm, hd); ball(c, x, 16.5, 2.8, '#f7d7c8', '#e7b9a7', '#c99080'); } }
-  if (k === 'rabbit') { for (const [x, r] of [[24, -0.25], [40, 0.25]]) { c.save(); c.translate(x, 16); c.rotate(r); c.fillStyle = vgrad(c, -22, 2, [hl, hm, hd]); c.beginPath(); c.ellipse(0, -9, 4.5, 12, 0, 0, Math.PI * 2); c.fill(); c.fillStyle = '#ff9fc2'; c.beginPath(); c.ellipse(0, -9, 2, 8.5, 0, 0, Math.PI * 2); c.fill(); c.restore(); } }
-  if (k === 'reindeer') {
-    c.strokeStyle = '#7a4a22'; c.lineWidth = 2.6;
-    for (const sd of [-1, 1]) { c.beginPath(); c.moveTo(32 + sd * 9, 17); c.lineTo(32 + sd * 15, 5); c.lineTo(32 + sd * 21, 1); c.moveTo(32 + sd * 14, 8); c.lineTo(32 + sd * 20, 9); c.moveTo(32 + sd * 15, 5); c.lineTo(32 + sd * 13, -1); c.stroke(); }
-    for (const sd of [-1, 1]) { c.fillStyle = hm; c.beginPath(); c.ellipse(32 + sd * 17, 19, 5, 2.6, sd * 0.5, 0, Math.PI * 2); c.fill(); }
-    ball(c, 32, 17, 3.2, '#ff8c8c', '#e02b2b', '#8a0f0f');
+  // ears / antlers (behind the hood cap)
+  const ears = () => {
+    if (k === 'bear') for (const x of [19, 45]) { ball(c, x, 16, 5.5, hl, hm, hd); if (!back) ball(c, x, 16.5, 2.8, '#f7d7c8', '#e7b9a7', '#c99080'); }
+    if (k === 'rabbit') for (const [x, r] of [[24, -0.25], [40, 0.25]]) { c.save(); c.translate(x, 16); c.rotate(r + step * 0.12 * walk); c.fillStyle = vgrad(c, -22, 2, [hl, hm, hd]); c.beginPath(); c.ellipse(0, -9, 4.5, 12, 0, 0, Math.PI * 2); c.fill(); if (!back) { c.fillStyle = '#ff9fc2'; c.beginPath(); c.ellipse(0, -9, 2, 8.5, 0, 0, Math.PI * 2); c.fill(); } c.restore(); }
+    if (k === 'reindeer') {
+      c.strokeStyle = '#7a4a22'; c.lineWidth = 2.6;
+      for (const sd2 of [-1, 1]) { c.beginPath(); c.moveTo(32 + sd2 * 9, 17); c.lineTo(32 + sd2 * 15, 5); c.lineTo(32 + sd2 * 21, 1); c.moveTo(32 + sd2 * 14, 8); c.lineTo(32 + sd2 * 20, 9); c.moveTo(32 + sd2 * 15, 5); c.lineTo(32 + sd2 * 13, -1); c.stroke(); }
+      for (const sd2 of [-1, 1]) { c.fillStyle = hm; c.beginPath(); c.ellipse(32 + sd2 * 17, 19, 5, 2.6, sd2 * 0.5, 0, Math.PI * 2); c.fill(); }
+    }
+    if (k === 'cat') for (const sd2 of [-1, 1]) { c.fillStyle = hm; c.beginPath(); c.moveTo(32 + sd2 * 7, 16); c.lineTo(32 + sd2 * 15, 4); c.lineTo(32 + sd2 * 17, 19); c.fill(); if (!back) { c.fillStyle = '#f7c6dc'; c.beginPath(); c.moveTo(32 + sd2 * 10, 15); c.lineTo(32 + sd2 * 14.5, 8); c.lineTo(32 + sd2 * 15.5, 17); c.fill(); } }
+  };
+  ears();
+  if (back) { // the hood covers the whole head from behind
+    c.fillStyle = vgrad(c, 14, 44, [hl, hm, hd]); c.beginPath(); c.arc(32, 30, 16.5, Math.PI * 0.85, Math.PI * 2.15); c.quadraticCurveTo(32, 48, 16.6, 37); c.fill();
+    c.strokeStyle = hd; c.lineWidth = 1; c.stroke();
+    c.strokeStyle = 'rgba(0,0,0,0.12)'; c.beginPath(); c.moveTo(32, 15); c.lineTo(32, 42); c.stroke();
+    if (k === 'cat') { c.strokeStyle = hl; c.lineWidth = 3; c.beginPath(); c.moveTo(43, 62); c.quadraticCurveTo(54, 60, 52, 48); c.stroke(); }
+    if (k === 'rabbit') ball(c, 32, 66, 4.5, '#ffffff', hl, hm);
+    if (k === 'bear') ball(c, 32, 66, 3.5, hl, hm, hd);
+  } else {
+    c.fillStyle = vgrad(c, 10, 30, [hl, hm, hd]);
+    c.beginPath(); c.arc(32, 30, 16.5, Math.PI * 1.02, Math.PI * 1.98); c.quadraticCurveTo(32, 23, 15.6, 28.5); c.fill();
+    c.strokeStyle = hd; c.lineWidth = 1; c.stroke();
+    if (k === 'reindeer') ball(c, side ? 38 : 32, 17, 3.2, '#ff8c8c', '#e02b2b', '#8a0f0f');
+    c.fillStyle = hl; for (let i = 0; i < 7; i++) { c.beginPath(); c.arc(18 + i * 4.7, 27 + Math.abs(i - 3) * 0.6, 2.8, 0, Math.PI * 2); c.fill(); }
+    // face
+    const fx = side ? 6 : 0, blink = Math.sin(t * 1.3 + ph * 3) > 0.97, happy = work || k === 'rabbit' || k === 'cat';
+    const eyes = side ? [[33, 1.5], [41, 2.3]] : [[27, 2.3], [37, 2.3]];
+    c.fillStyle = PAL.ink; c.strokeStyle = PAL.ink; c.lineWidth = 1.6;
+    for (const [x, ew] of eyes) { if (happy) { c.beginPath(); c.arc(x, 33, ew, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); } else { c.beginPath(); c.ellipse(x, 32.5, ew * 0.8, blink ? 0.4 : 2.3, 0, 0, Math.PI * 2); c.fill(); } }
+    c.fillStyle = 'rgba(255,120,140,0.45)'; for (const x of side ? [36, 45] : [23, 41]) { c.beginPath(); c.ellipse(x, 37, side && x < 40 ? 2 : 3.2, 2, 0, 0, Math.PI * 2); c.fill(); }
+    c.fillStyle = '#f28a2e'; c.beginPath(); c.moveTo(31 + fx, 35); c.lineTo(38 + fx + (side ? 4 : 0), 37.5); c.lineTo(31 + fx, 38.5); c.closePath(); c.fill();
+    c.strokeStyle = PAL.ink; c.lineWidth = 1.3; c.beginPath(); c.arc(32 + fx, 39, 3, 0.2, Math.PI - 0.2); c.stroke();
   }
-  if (k === 'cat') { for (const sd of [-1, 1]) { c.fillStyle = hm; c.beginPath(); c.moveTo(32 + sd * 7, 16); c.lineTo(32 + sd * 15, 4); c.lineTo(32 + sd * 17, 19); c.fill(); c.fillStyle = '#f7c6dc'; c.beginPath(); c.moveTo(32 + sd * 10, 15); c.lineTo(32 + sd * 14.5, 8); c.lineTo(32 + sd * 15.5, 17); c.fill(); } }
-  // hood rim fluff
-  c.fillStyle = hl; for (let i = 0; i < 7; i++) { c.beginPath(); c.arc(18 + i * 4.7, 27 + Math.abs(i - 3) * 0.6, 2.8, 0, Math.PI * 2); c.fill(); }
-  // face
-  const blink = (Math.sin(t * 1.3 + (o.phase || 0) * 3) > 0.97);
-  c.fillStyle = PAL.ink;
-  if (work || k === 'rabbit' || k === 'cat') { c.strokeStyle = PAL.ink; c.lineWidth = 1.6; for (const x of [27, 37]) { c.beginPath(); c.arc(x, 33, 2.4, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); } }
-  else for (const x of [27, 37]) { c.beginPath(); c.ellipse(x, 32.5, 1.9, blink ? 0.4 : 2.3, 0, 0, Math.PI * 2); c.fill(); }
-  c.fillStyle = 'rgba(255,120,140,0.45)'; for (const x of [23, 41]) { c.beginPath(); c.ellipse(x, 37, 3.2, 2, 0, 0, Math.PI * 2); c.fill(); }
-  c.fillStyle = '#f28a2e'; c.beginPath(); c.moveTo(31, 35); c.lineTo(38, 37.5); c.lineTo(31, 38.5); c.closePath(); c.fill();
-  c.strokeStyle = PAL.ink; c.lineWidth = 1.3; c.beginPath(); c.arc(32, 39, 3, 0.2, Math.PI - 0.2); c.stroke();
   // scarf
-  const [sl, sd] = s.scarf;
   c.fillStyle = vgrad(c, 40, 48, [sl, sd]); rr(c, 17, 40.5, 30, 7, 3.5); c.fill();
-  c.fillStyle = vgrad(c, 44, 60, [sl, sd]); rr(c, 37, 44, 7, 15, 2.5); c.fill();
-  if (k === 'reindeer') { c.strokeStyle = 'rgba(40,10,10,0.5)'; c.lineWidth = 1; for (let x = 20; x < 46; x += 5) { c.beginPath(); c.moveTo(x, 41); c.lineTo(x, 47); c.stroke(); } ball(c, 32, 49, 3, PAL.goldL, PAL.gold, PAL.goldD); }
-  if (k === 'bear') snowflake(c, 26, 44, 2.5, '#fff', 1);
-  if (k === 'cat') { c.fillStyle = PAL.gold; star(c, 26, 44, 3.4, 1.5); c.fill(); }
-  if (k === 'rabbit') { c.fillStyle = '#ffd1e3'; c.beginPath(); c.ellipse(24, 44, 4, 2.6, 0, 0, Math.PI * 2); c.fill(); }
+  if (back) { c.fillStyle = vgrad(c, 44, 60, [sl, sd]); rr(c, 22, 44, 7, 15, 2.5); c.fill(); rr(c, 30, 44, 7, 13, 2.5); c.fill(); }
+  else if (side) { c.save(); c.translate(20, 44); c.rotate(0.5 + step * 0.3 * walk); c.fillStyle = vgrad(c, 0, 14, [sl, sd]); rr(c, -3, 0, 7, 15, 2.5); c.fill(); c.restore(); }
+  else {
+    c.fillStyle = vgrad(c, 44, 60, [sl, sd]); rr(c, 37, 44, 7, 15, 2.5); c.fill();
+    if (k === 'reindeer') { c.strokeStyle = 'rgba(40,10,10,0.5)'; c.lineWidth = 1; for (let x = 20; x < 46; x += 5) { c.beginPath(); c.moveTo(x, 41); c.lineTo(x, 47); c.stroke(); } ball(c, 32, 49, 3, PAL.goldL, PAL.gold, PAL.goldD); }
+    if (k === 'bear') snowflake(c, 26, 44, 2.5, '#fff', 1);
+    if (k === 'cat') { c.fillStyle = PAL.gold; star(c, 26, 44, 3.4, 1.5); c.fill(); }
+    if (k === 'rabbit') { c.fillStyle = '#ffd1e3'; c.beginPath(); c.ellipse(24, 44, 4, 2.6, 0, 0, Math.PI * 2); c.fill(); }
+  }
+  // carrying: a box held in front with both twig arms
+  if (o.carry && !back) {
+    const bx = side ? 36 : 21, by = 46 + Math.abs(step) * 1.5 * walk;
+    c.save(); c.translate(bx, by);
+    if (o.carry === 'wrapped') ART.wrapped(c, 22, 23, t, { paper: o.paper || 'red', ribbon: o.ribbon || 'gold' });
+    else ART.giftBox(c, 22, 21, t, { color: o.color || 'red' });
+    c.restore();
+    c.strokeStyle = '#6b4423'; c.lineWidth = 2.4;
+    for (const ax of side ? [38] : [19, 45]) { c.beginPath(); c.moveTo(ax < 32 ? 22 : 42, 48); c.lineTo(ax, 55); c.stroke(); }
+  } else if (o.carry && back) {
+    c.strokeStyle = '#6b4423'; c.lineWidth = 2.4; for (const sd2 of [-1, 1]) { c.beginPath(); c.moveTo(32 + sd2 * 15, 46); c.lineTo(32 + sd2 * 10, 40); c.stroke(); }
+  }
   c.restore();
 };
 function star(c, x, y, r, ri) { c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, rad = i % 2 ? ri : r; c.lineTo(x + Math.cos(a) * rad, y + Math.sin(a) * rad); } c.closePath(); }
@@ -506,3 +537,22 @@ ART.logo = function (c, w, h, t, o) {
 
 window.ART = ART;
 window.ART_HELPERS = { rr, vgrad, hgrad, ball, glow, shadow, sparkle, snowflake, star, lantern, panel3d, PAL, STAFF_STYLE };
+
+// ---- 상호작용 말풍선 (양피지 + 금색 테두리, 아래 꼬리). 글씨는 게임이 위에 씀 ------------------------
+ART.bubble = function (c, w, h, t, o) {
+  shadow(c, w / 2, h + 7, w * 0.36, 4, 0.25);
+  c.fillStyle = vgrad(c, 0, h, ['#fffaf0', '#f6e6c4', '#e6cc98']); rr(c, 0, 0, w, h, h / 2); c.fill();
+  c.beginPath(); c.moveTo(w / 2 - 8, h - 1); c.lineTo(w / 2, h + 8); c.lineTo(w / 2 + 8, h - 1); c.fill();
+  c.strokeStyle = PAL.gold; c.lineWidth = 2; rr(c, 1, 1, w - 2, h - 2, h / 2 - 1); c.stroke();
+  ball(c, 9, h / 2, 3.5, '#ff8a8a', PAL.red, PAL.redD); ball(c, w - 9, h / 2, 3.5, '#ff8a8a', PAL.red, PAL.redD);
+};
+// ---- 방향 버튼 임시 그림 (최종 PNG가 없을 때만) ------------------------------------------------------
+ART.dpad = function (c, w, h, t, o) {
+  const r = w / 2;
+  shadow(c, r, h - 2, r * 0.8, 5, 0.35);
+  c.fillStyle = vgrad(c, 0, h, [PAL.goldL, PAL.gold, PAL.goldD]); c.beginPath(); c.arc(r, r, r - 2, 0, 7); c.fill();
+  c.fillStyle = vgrad(c, 4, h - 4, [PAL.woodL, PAL.wood, PAL.woodD]); c.beginPath(); c.arc(r, r, r - 8, 0, 7); c.fill();
+  c.save(); c.translate(r, r); c.rotate({ up: 0, right: Math.PI / 2, down: Math.PI, left: -Math.PI / 2 }[o.dir]);
+  c.fillStyle = '#fff3d6'; c.beginPath(); c.moveTo(0, -r * 0.5); c.lineTo(r * 0.42, 0); c.lineTo(r * 0.16, 0); c.lineTo(r * 0.16, r * 0.4); c.lineTo(-r * 0.16, r * 0.4); c.lineTo(-r * 0.16, 0); c.lineTo(-r * 0.42, 0); c.closePath(); c.fill();
+  c.restore();
+};

@@ -24,3 +24,23 @@
   tool: "제작자의 최종 디자인 design/references/ending-card.png 를 JPG로 변환 (PIL, quality 88)"
   date: 2026-12-10
   ships: true
+- path: assets/ui/dpad-up.png
+  origin: you
+  tool: "제작자의 방향 버튼 디자인 design/references/dpad-reference.png 에서 잘라 배경을 투명하게 만든 256×256 PNG (PIL + scipy, 원 모양 + 질감 마스크)"
+  date: 2026-12-10
+  ships: true
+- path: assets/ui/dpad-down.png
+  origin: you
+  tool: "제작자의 방향 버튼 디자인 design/references/dpad-reference.png 에서 잘라 배경을 투명하게 만든 256×256 PNG (PIL + scipy, 원 모양 + 질감 마스크)"
+  date: 2026-12-10
+  ships: true
+- path: assets/ui/dpad-left.png
+  origin: you
+  tool: "제작자의 방향 버튼 디자인 design/references/dpad-reference.png 에서 잘라 배경을 투명하게 만든 256×256 PNG (PIL + scipy, 원 모양 + 질감 마스크)"
+  date: 2026-12-10
+  ships: true
+- path: assets/ui/dpad-right.png
+  origin: you
+  tool: "제작자의 방향 버튼 디자인 design/references/dpad-reference.png 에서 잘라 배경을 투명하게 만든 256×256 PNG (PIL + scipy, 원 모양 + 질감 마스크)"
+  date: 2026-12-10
+  ships: true
